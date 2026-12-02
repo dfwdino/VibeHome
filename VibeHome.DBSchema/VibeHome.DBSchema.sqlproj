@@ -70,6 +70,8 @@
     <Folder Include="Kids\Tables\" />
     <Folder Include="HomeAppSettings\" />
     <Folder Include="HomeAppSettings\Tables\" />
+    <Folder Include="GasTracker\" />
+    <Folder Include="GasTracker\Tables\" />
     <Folder Include="Auto\" />
     <Folder Include="Auto\Tables\" />
     <Folder Include="Security\" />
@@ -127,6 +129,12 @@
     <Build Include="Recipe\Tables\RecipeInstructions.sql" />
     <Build Include="Recipe\Tables\RecipeFavorites.sql" />
     <Build Include="dbo\Tables\Log.sql" />
+    <Build Include="Security\GasTracker.sql" />
+    <Build Include="GasTracker\Tables\Cars.sql" />
+    <Build Include="GasTracker\Tables\GasTypes.sql" />
+    <Build Include="GasTracker\Tables\GasStations.sql" />
+    <Build Include="GasTracker\Tables\GasEntries.sql" />
+    <None Include="Database Data\GasTracker_Setup.sql" />
     <None Include="Database Data\BasicData.sql" />
     <Build Include="HomeAppSettings\Tables\UsersRole.sql" />
     <Build Include="HomeAppSettings\Tables\RoleType.sql" />

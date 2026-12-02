@@ -34,7 +34,7 @@ namespace VibeHome.Infrastructure.HttpServices.Recipes
         {
             recipeFavorite.CreatedAt = DateTime.Now;
             recipeFavorite.ModifiedAt = DateTime.Now;
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, recipeFavorite);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, recipeFavorite, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
@@ -42,7 +42,7 @@ namespace VibeHome.Infrastructure.HttpServices.Recipes
         {
             recipeFavorite.ModifiedAt = DateTime.Now;
             recipeFavorite.CreatedAt = DateTime.Now;
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({recipeFavorite.RecipeFavoriteId})", recipeFavorite);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({recipeFavorite.RecipeFavoriteId})", recipeFavorite, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

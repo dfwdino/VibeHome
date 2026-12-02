@@ -2,6 +2,7 @@ using System;
 using VibeHome.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using VibeHome.Domain.Entities.Recipes;
+using VibeHome.Domain.Entities.GasTracker;
 
 namespace VibeHome.Infrastructure.Data
 {
@@ -34,6 +35,12 @@ namespace VibeHome.Infrastructure.Data
         public DbSet<CardioType> CardioTypes { get; set; }
         public DbSet<WorkoutLocation> WorkoutLocations { get; set; }
 
+        // Gas Tracker Domain
+        public DbSet<Car> GasCars { get; set; }
+        public DbSet<GasType> GasTypes { get; set; }
+        public DbSet<GasStation> GasStations { get; set; }
+        public DbSet<GasEntry> GasEntries { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             ///TODO: need to break this out into separate configuration files for each entity Ex.  XItemConfiguration : IEntityTypeConfiguration<XClass>
@@ -44,7 +51,7 @@ namespace VibeHome.Infrastructure.Data
             modelBuilder.Entity<Kid>().ToTable("Kids", "Kids", t => t.HasTrigger("trg_Kids_ModifiedAt"));
             modelBuilder.Entity<Kid>().HasKey(k => k.KidId);
             
-            modelBuilder.Entity<KidsChoreLocation>().ToTable("Locations", "Kids");
+            modelBuilder.Entity<KidsChoreLocation>().ToTable("Locations", "Kids", t => t.HasTrigger("trg_Locations_ModifiedAt"));
             modelBuilder.Entity<KidsChoreLocation>().HasKey(l => l.LocationId);
             
             modelBuilder.Entity<ChoreItem>().ToTable("ChoreItems", "Kids");
@@ -122,6 +129,23 @@ namespace VibeHome.Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(ri => ri.UnitTypeId)
                 .IsRequired(false);
+
+            // Gas Tracker Domain Schema
+            modelBuilder.Entity<Car>().ToTable("Cars", "GasTracker");
+            modelBuilder.Entity<Car>().HasKey(x => x.CarId);
+            modelBuilder.Entity<GasType>().ToTable("GasTypes", "GasTracker");
+            modelBuilder.Entity<GasType>().HasKey(x => x.GasTypeId);
+            modelBuilder.Entity<GasStation>().ToTable("GasStations", "GasTracker");
+            modelBuilder.Entity<GasStation>().HasKey(x => x.GasStationId);
+            modelBuilder.Entity<GasEntry>().ToTable("GasEntries", "GasTracker");
+            modelBuilder.Entity<GasEntry>().HasKey(x => x.GasEntryId);
+            modelBuilder.Entity<GasEntry>().Property(x => x.Odometer).HasPrecision(10, 1);
+            modelBuilder.Entity<GasEntry>().Property(x => x.TotalPrice).HasPrecision(8, 2);
+            modelBuilder.Entity<GasEntry>().Property(x => x.Gallons).HasPrecision(7, 3);
+            modelBuilder.Entity<GasEntry>().Property(x => x.Latitude).HasPrecision(9, 6);
+            modelBuilder.Entity<GasEntry>().Property(x => x.Longitude).HasPrecision(9, 6);
+            modelBuilder.Entity<GasStation>().Property(x => x.Latitude).HasPrecision(9, 6);
+            modelBuilder.Entity<GasStation>().Property(x => x.Longitude).HasPrecision(9, 6);
 
             base.OnModelCreating(modelBuilder);
         }

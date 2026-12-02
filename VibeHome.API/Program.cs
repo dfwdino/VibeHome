@@ -9,6 +9,8 @@ using VibeHome.Infrastructure.Services;
 using VibeHome.API.Middleware;
 using VibeHome.Infrastructure.Services.Recipes;
 using VibeHome.Domain.Entities.Recipes;
+using VibeHome.Domain.Entities.GasTracker;
+using VibeHome.Infrastructure.Services.GasTracker;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +42,12 @@ modelBuilder.EntitySet<UnitType>("UnitTypes");
 modelBuilder.EntitySet<RecipeIngredient>("RecipeIngredients");
 modelBuilder.EntitySet<RecipeInstruction>("RecipeInstructions");
 modelBuilder.EntitySet<RecipeFavorite>("RecipeFavorites");
+
+// Gas Tracker entity sets
+modelBuilder.EntitySet<Car>("GasCars");
+modelBuilder.EntitySet<GasType>("GasTypes");
+modelBuilder.EntitySet<GasStation>("GasStations");
+modelBuilder.EntitySet<GasEntry>("GasEntries");
 
 builder.Services.AddControllers()
     .AddOData(options => options
@@ -76,6 +84,12 @@ builder.Services.AddScoped<IUnitTypeService, UnitTypeService>();
 builder.Services.AddScoped<IRecipeIngredientService, RecipeIngredientService>();
 builder.Services.AddScoped<IRecipeInstructionService, RecipeInstructionService>();
 builder.Services.AddScoped<IRecipeFavoriteService, RecipeFavoriteService>();
+
+// Gas Tracker services
+builder.Services.AddScoped<ICarService, CarService>();
+builder.Services.AddScoped<IGasTypeService, GasTypeService>();
+builder.Services.AddScoped<IGasStationService, GasStationService>();
+builder.Services.AddScoped<IGasEntryService, GasEntryService>();
 
 // Add Swagger/OpenAPI
 builder.Services.AddEndpointsApiExplorer();

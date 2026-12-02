@@ -34,7 +34,7 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task AddAsync(ChoreCompletion choreCompletion)
         {
-            var response = await _httpClient.PostAsJsonAsync<ChoreCompletion>(_endpoint, choreCompletion);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, choreCompletion, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
@@ -43,7 +43,7 @@ namespace VibeHome.Infrastructure.HttpServices
 
             choreCompletion.ModifiedAt = DateTime.Now.ToLocalTime();
             choreCompletion.CompletionDateTime = DateTime.SpecifyKind(choreCompletion.CompletionDateTime, DateTimeKind.Local);
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({choreCompletion.ChoreCompletionId})", choreCompletion);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({choreCompletion.ChoreCompletionId})", choreCompletion, ApiJson.Options);
             if (!response.IsSuccessStatusCode)
             {
                 var body = await response.Content.ReadAsStringAsync();

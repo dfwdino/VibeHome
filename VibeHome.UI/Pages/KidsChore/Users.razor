@@ -24,18 +24,28 @@
         </div>
         <div class="mb-3">
             <label class="form-label">Role</label>
-            <InputSelect class="form-select" @bind-Value="userModel.Role">
+            <InputSelect class="form-select" @bind-Value="BaseRole">
                 <option value="">Select Role</option>
                 <option value="parent">parent</option>
                 <option value="Child">Child</option>
             </InputSelect>
         </div>
+        @foreach (var (role, label) in ExtraRoles)
+        {
+            <div class="form-check mb-3">
+                <input type="checkbox" class="form-check-input" id="role-@role"
+                       checked="@HasRole(role)"
+                       @onchange="e => SetRole(role, (bool)e.Value!)" />
+                <label class="form-check-label" for="role-@role">@label (@role role)</label>
+            </div>
+        }
         <button type="submit" class="btn btn-success">@(userModel.UserId == 0 ? "Add User" : "Update User")</button>
         @if (userModel.UserId != 0)
         {
             <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">Cancel</button>
         }
     </EditForm>
+    <br/>
 </div>
 
 <div class="d-none d-md-block" style="text-align:center">
@@ -83,6 +93,49 @@
     private User userModel = new();
     private bool showForm = false;
     private bool isEdit => userModel.UserId != 0;
+
+    // Role is a comma-separated list. The first item is the main role; the rest are extras.
+    // To offer a new optional role, just add a line here.
+    private static readonly (string Role, string Label)[] ExtraRoles =
+    {
+        ("GasAccess", "Gas Tracker access"),
+        ("Recipes", "Recipes access"),
+        ("Parent","Parent Account"),
+        ("Child","Child Account")
+    };
+
+    private List<string> Roles =>
+        userModel.Role.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    private string BaseRole
+    {
+        get => userModel.Role.Split(',')[0].Trim();
+        set
+        {
+            var extras = userModel.Role.Split(',').Skip(1);
+            userModel.Role = string.Join(",", extras.Prepend(value));
+        }
+    }
+
+    private bool HasRole(string role) =>
+        Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
+
+    private void SetRole(string role, bool enabled)
+    {
+        var parts = userModel.Role.Split(',')
+            .Where(r => !r.Trim().Equals(role, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (parts.Count == 0)
+        {
+            parts.Add(string.Empty); // keeps the main role slot empty until one is chosen
+        }
+        if (enabled)
+        {
+            parts.Add(role);
+        }
+        userModel.Role = string.Join(",", parts);
+    }
+
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,0 +1,162 @@
+@page "/gas/stations"
+@attribute [Authorize(Roles = "gasaccess")]
+@using VibeHome.Domain.Entities.GasTracker
+@inject IGasStationService GasStationService
+@inject IJSRuntime JS
+
+<h3>Gas Stations</h3>
+
+<button class="btn btn-primary mb-3" @onclick="ToggleForm">@(showForm ? "Hide Form" : "Add Station")</button>
+<div class="collapse @(showForm ? "show" : "")">
+    <EditForm Model="model" OnValidSubmit="HandleValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="mb-3">
+            <label class="form-label">Station Name</label>
+            <InputText class="form-control" maxlength="100" @bind-Value="model.Name" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Address</label>
+            <InputText class="form-control" maxlength="200" @bind-Value="model.Address" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Location</label>
+            <div>@(model.Latitude == null ? "Not saved" : $"{model.Latitude}, {model.Longitude}")</div>
+            <button type="button" class="btn btn-sm btn-outline-primary me-1" @onclick="UseMyLocation">Use my current location</button>
+            @if (model.Latitude != null)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearLocation">Clear location</button>
+            }
+            @if (locationError != null)
+            {
+                <div class="text-danger">@locationError</div>
+            }
+        </div>
+        <button type="submit" class="btn btn-success">@(model.GasStationId == 0 ? "Add Station" : "Update Station")</button>
+        <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">Cancel</button>
+    </EditForm>
+</div>
+
+<div class="d-none d-md-block" style="text-align:center">
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th class="custom-table-header">Station</th>
+                <th class="custom-table-header">Address</th>
+                <th class="custom-table-header">Location Saved</th>
+                <th class="custom-table-header">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var station in stations)
+            {
+                <tr>
+                    <td>@station.Name</td>
+                    <td>@station.Address</td>
+                    <td>@(station.Latitude == null ? "No" : "Yes")</td>
+                    <td>
+                        <button class="btn btn-sm btn-info me-1" @onclick="() => Edit(station)">Edit</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => Delete(station.GasStationId)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<div class="d-block d-md-none">
+    @foreach (var station in stations)
+    {
+        <div class="card mb-2 shadow-sm">
+            <div class="card-body p-2">
+                <div><strong>Station:</strong> @station.Name</div>
+                @if (!string.IsNullOrWhiteSpace(station.Address))
+                {
+                    <div><strong>Address:</strong> @station.Address</div>
+                }
+                <div><strong>Location saved:</strong> @(station.Latitude == null ? "No" : "Yes")</div>
+                <div class="mt-2 d-flex gap-2">
+                    <button class="btn btn-info flex-fill" @onclick="() => Edit(station)">Edit</button>
+                    <button class="btn btn-danger flex-fill" @onclick="() => Delete(station.GasStationId)">Delete</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<GasStation> stations = new();
+    private GasStation model = new();
+    private bool showForm;
+    private string? locationError;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        stations = (await GasStationService.GetAllAsync()).Where(s => !s.IsDeleted).ToList();
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (model.GasStationId == 0)
+            await GasStationService.AddAsync(model);
+        else
+            await GasStationService.UpdateAsync(model);
+        await Load();
+        ClearForm();
+    }
+
+    private void Edit(GasStation station)
+    {
+        model = new GasStation
+        {
+            GasStationId = station.GasStationId,
+            Name = station.Name,
+            Address = station.Address,
+            Latitude = station.Latitude,
+            Longitude = station.Longitude
+        };
+        locationError = null;
+        showForm = true;
+    }
+
+    private async Task UseMyLocation()
+    {
+        locationError = null;
+        var position = await GasLocation.GetPositionAsync(JS);
+        if (position.Success)
+        {
+            model.Latitude = position.LatitudeValue;
+            model.Longitude = position.LongitudeValue;
+        }
+        else
+        {
+            locationError = position.Error;
+        }
+    }
+
+    private void ClearLocation()
+    {
+        model.Latitude = null;
+        model.Longitude = null;
+    }
+
+    private async Task Delete(int id)
+    {
+        await GasStationService.DeleteAsync(id);
+        await Load();
+        if (model.GasStationId == id)
+        {
+            ClearForm();
+        }
+    }
+
+    private void ClearForm()
+    {
+        model = new GasStation();
+        locationError = null;
+        showForm = false;
+    }
+
+    private void ToggleForm() => showForm = !showForm;
+}

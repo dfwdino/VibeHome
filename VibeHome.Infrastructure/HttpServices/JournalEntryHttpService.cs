@@ -34,13 +34,13 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task AddAsync(JournalEntry entry)
         {
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, entry);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, entry, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task UpdateAsync(JournalEntry entry)
         {
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({entry.Id})", entry);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({entry.Id})", entry, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

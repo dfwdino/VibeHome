@@ -35,7 +35,7 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task AddAsync(ChoreItem choreItem)
         {
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, choreItem);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, choreItem, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
@@ -45,7 +45,7 @@ namespace VibeHome.Infrastructure.HttpServices
             choreItem.ModifiedAt = DateTime.UtcNow;
             choreItem.CreatedAt = DateTime.UtcNow;
 
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({choreItem.ChoreItemId})", choreItem);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({choreItem.ChoreItemId})", choreItem, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

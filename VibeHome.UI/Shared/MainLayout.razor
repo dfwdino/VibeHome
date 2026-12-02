@@ -9,14 +9,14 @@
 
     <main>
         <div class="top-row px-4">
-            @if (AuthState.CurrentUser == null)
-{
-                <a href="login" class="link">Log In</a>
-            }
-            else
-            {
-                <span>Signed In</span>
-            }
+            <AuthorizeView>
+                <Authorized>
+                    <span>Signed In</span>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="login" target="_top" class="link">Log In</a>
+                </NotAuthorized>
+            </AuthorizeView>
         </div>
 
         <article class="content px-4">

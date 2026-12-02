@@ -1,0 +1,168 @@
+@page "/gas"
+@attribute [Authorize(Roles = "gasaccess")]
+@using VibeHome.Application.Services
+@using VibeHome.Domain.Entities.GasTracker
+@inject IGasEntryService GasEntryService
+@inject ICarService CarService
+@inject IGasStationService GasStationService
+@inject IGasTypeService GasTypeService
+
+<h3>Gas Tracker</h3>
+
+<a class="btn btn-primary mb-3" href="gas/entry">Add Fill-up</a>
+
+@if (loading)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <div class="mb-3" style="max-width: 300px;">
+        <label class="form-label">Car</label>
+        <select class="form-select" @bind="selectedCarId">
+            <option value="0">All cars</option>
+            @foreach (var car in cars.Where(c => entries.Any(e => e.CarId == c.CarId)))
+            {
+                <option value="@car.CarId">@car.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="row g-2 mb-3">
+        @foreach (var group in FilteredEntries.GroupBy(e => e.CarId).OrderBy(g => CarName(g.Key)))
+        {
+            var stats = GasStats.ForCar(group);
+            <div class="col-12 col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body p-2">
+                        <div><strong>@CarName(group.Key)</strong></div>
+                        <div>Average MPG: @(stats.AverageMpg?.ToString("0.0") ?? "needs two full tanks")</div>
+                        <div>Daily miles: @(stats.DailyMiles?.ToString("0.0") ?? "needs two days of entries")</div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (!FilteredEntries.Any())
+    {
+        <p>No fill-ups yet.</p>
+    }
+    else
+    {
+        <div class="d-none d-md-block" style="text-align:center">
+            <table class="table table-striped table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th class="custom-table-header">Date</th>
+                        <th class="custom-table-header">Car</th>
+                        <th class="custom-table-header">Station</th>
+                        <th class="custom-table-header">Gas Type</th>
+                        <th class="custom-table-header">Miles</th>
+                        <th class="custom-table-header">Total Price</th>
+                        <th class="custom-table-header">Gallons</th>
+                        <th class="custom-table-header">Price / Gallon</th>
+                        <th class="custom-table-header">MPG</th>
+                        <th class="custom-table-header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in FilteredEntries)
+                    {
+                        <tr>
+                            <td>@entry.EntryDate.ToString("MM/dd/yyyy h:mm tt")</td>
+                            <td>@CarName(entry.CarId)</td>
+                            <td>@StationName(entry.GasStationId)</td>
+                            <td>@GasTypeName(entry.GasTypeId)</td>
+                            <td>@entry.Odometer.ToString("#,0.#")</td>
+                            <td>@entry.TotalPrice.ToString("C")</td>
+                            <td>@entry.Gallons.ToString("0.000")</td>
+                            <td>@PricePerGallon(entry)</td>
+                            <td>@Mpg(entry)</td>
+                            <td>
+                                <a class="btn btn-sm btn-info me-1" href="@($"gas/entry/{entry.GasEntryId}")">Edit</a>
+                                <button class="btn btn-sm btn-danger" @onclick="() => DeleteEntry(entry.GasEntryId)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-block d-md-none">
+            @foreach (var entry in FilteredEntries)
+            {
+                <div class="card mb-2 shadow-sm">
+                    <div class="card-body p-2">
+                        <div><strong>@entry.EntryDate.ToString("MM/dd/yyyy h:mm tt")</strong></div>
+                        <div>@CarName(entry.CarId) at @StationName(entry.GasStationId) (@GasTypeName(entry.GasTypeId))</div>
+                        <div><strong>Miles:</strong> @entry.Odometer.ToString("#,0.#")</div>
+                        <div><strong>Total:</strong> @entry.TotalPrice.ToString("C")</div>
+                        <div><strong>Gallons:</strong> @entry.Gallons.ToString("0.000")</div>
+                        <div><strong>Price / Gallon:</strong> @PricePerGallon(entry)</div>
+                        <div><strong>MPG:</strong> @Mpg(entry)</div>
+                        <div class="mt-2 d-flex gap-2">
+                            <a class="btn btn-info flex-fill" href="@($"gas/entry/{entry.GasEntryId}")">Edit</a>
+                            <button class="btn btn-danger flex-fill" @onclick="() => DeleteEntry(entry.GasEntryId)">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private bool loading = true;
+    private int selectedCarId;
+    private List<GasEntry> entries = new();
+    private List<Car> cars = new();
+    private List<GasStation> stations = new();
+    private List<GasType> gasTypes = new();
+    private Dictionary<int, (decimal Miles, decimal Gallons, decimal Mpg)> mpg = new();
+
+    private IEnumerable<GasEntry> FilteredEntries =>
+        entries.Where(e => selectedCarId == 0 || e.CarId == selectedCarId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Deleted cars, stations and types are kept so old entries still show their names.
+        cars = (await CarService.GetAllAsync()).ToList();
+        stations = (await GasStationService.GetAllAsync()).ToList();
+        gasTypes = (await GasTypeService.GetAllAsync()).ToList();
+        await LoadEntries();
+        loading = false;
+    }
+
+    private async Task LoadEntries()
+    {
+        entries = (await GasEntryService.GetAllAsync())
+            .Where(e => !e.IsDeleted)
+            .OrderByDescending(e => e.EntryDate)
+            .ThenByDescending(e => e.Odometer)
+            .ToList();
+
+        mpg = entries.GroupBy(e => e.CarId)
+            .SelectMany(g => GasStats.MpgByEntry(g))
+            .ToDictionary(x => x.Key, x => x.Value);
+    }
+
+    private async Task DeleteEntry(int id)
+    {
+        await GasEntryService.DeleteAsync(id);
+        await LoadEntries();
+        if (!entries.Any(e => e.CarId == selectedCarId))
+        {
+            selectedCarId = 0;
+        }
+    }
+
+    private string CarName(int id) => cars.FirstOrDefault(c => c.CarId == id)?.Name ?? "Unknown";
+    private string StationName(int id) => stations.FirstOrDefault(s => s.GasStationId == id)?.Name ?? "Unknown";
+    private string GasTypeName(int id) => gasTypes.FirstOrDefault(t => t.GasTypeId == id)?.Name ?? "Unknown";
+
+    private static string PricePerGallon(GasEntry entry) =>
+        entry.Gallons > 0 ? (entry.TotalPrice / entry.Gallons).ToString("C3") : "-";
+
+    private string Mpg(GasEntry entry) =>
+        mpg.TryGetValue(entry.GasEntryId, out var value) ? value.Mpg.ToString("0.0") : "-";
+}

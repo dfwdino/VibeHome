@@ -1,0 +1,2 @@
+CREATE SCHEMA [GasTracker]
+    AUTHORIZATION [dbo];

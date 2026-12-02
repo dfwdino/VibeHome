@@ -11,8 +11,8 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3 class="mb-0">🍽️ Recipes</h3>
-    @if (AuthState.CurrentUser is not null) {
-        <a href="Recipes/add" class="btn btn-success">+ Add Recipe</a>}
+    <AuthorizeView>
+        <a href="Recipes/add" class="btn btn-success">+ Add Recipe</a></AuthorizeView>
 </div>
 
 <!-- Search & Filter Bar -->
@@ -71,10 +71,9 @@ else
 @*                     <th class="custom-table-header text-center">Servings</th> *@
                     <th class="custom-table-header text-center">Difficulty</th>
                     <th class="custom-table-header text-center">❤️</th>
-                    @if (AuthState.CurrentUser is not null)
-                    {
+                    <AuthorizeView>
                         <th class="custom-table-header text-center">Actions</th>
-                    }
+</AuthorizeView>
                 </tr>
             </thead>
             <tbody>
@@ -103,13 +102,12 @@ else
                                 @(IsFavorite(recipe.RecipeId) ? "❤️" : "🤍")
                             </button>
                         </td>
-                        @if (AuthState.CurrentUser is not null)
-                        {
+                        <AuthorizeView>
                             <td class="text-center" @onclick:stopPropagation="true">
                                 <a href="Recipes/edit/@recipe.RecipeId" class="btn btn-sm btn-info me-1">Edit</a>
                                 <button class="btn btn-sm btn-danger" @onclick="@(async () => await DeleteRecipe(recipe.RecipeId))" disabled="@isSubmitting">Delete</button>
                             </td>
-                        }
+</AuthorizeView>
                     </tr>
                 }
             </tbody>
@@ -153,11 +151,10 @@ else
                 </div>
                 <div class="card-footer p-2 d-flex gap-2" @onclick:stopPropagation="true">
                     <a href="Recipes/@recipe.RecipeId" class="btn btn-sm btn-outline-primary flex-fill">View</a>
-                    @if (AuthState.CurrentUser is not null)
-                    {
+                    <AuthorizeView>
                     <a href="Recipes/edit/@recipe.RecipeId" class="btn btn-sm btn-info flex-fill">Edit</a>
                     <button class="btn btn-sm btn-danger flex-fill" @onclick="@(async () => await DeleteRecipe(recipe.RecipeId))" disabled="@isSubmitting">Delete</button>
-                    }
+</AuthorizeView>
                 </div>
             </div>
         }

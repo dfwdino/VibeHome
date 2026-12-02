@@ -1,0 +1,104 @@
+@page "/gas/cars"
+@attribute [Authorize(Roles = "gasaccess")]
+@using VibeHome.Domain.Entities.GasTracker
+@inject ICarService CarService
+
+<h3>Cars</h3>
+
+<button class="btn btn-primary mb-3" @onclick="ToggleForm">@(showForm ? "Hide Form" : "Add Car")</button>
+<div class="collapse @(showForm ? "show" : "")">
+    <EditForm Model="model" OnValidSubmit="HandleValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="mb-3">
+            <label class="form-label">Car Name</label>
+            <InputText class="form-control" maxlength="100" @bind-Value="model.Name" />
+        </div>
+        <button type="submit" class="btn btn-success">@(model.CarId == 0 ? "Add Car" : "Update Car")</button>
+        <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">Cancel</button>
+    </EditForm>
+</div>
+
+<div class="d-none d-md-block" style="text-align:center">
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th class="custom-table-header">Car</th>
+                <th class="custom-table-header">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in items)
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    <td>
+                        <button class="btn btn-sm btn-info me-1" @onclick="() => Edit(item)">Edit</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => Delete(item.CarId)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<div class="d-block d-md-none">
+    @foreach (var item in items)
+    {
+        <div class="card mb-2 shadow-sm">
+            <div class="card-body p-2">
+                <div><strong>Car:</strong> @item.Name</div>
+                <div class="mt-2 d-flex gap-2">
+                    <button class="btn btn-info flex-fill" @onclick="() => Edit(item)">Edit</button>
+                    <button class="btn btn-danger flex-fill" @onclick="() => Delete(item.CarId)">Delete</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Car> items = new();
+    private Car model = new();
+    private bool showForm;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        items = (await CarService.GetAllAsync()).Where(x => !x.IsDeleted).ToList();
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (model.CarId == 0)
+            await CarService.AddAsync(model);
+        else
+            await CarService.UpdateAsync(model);
+        await Load();
+        ClearForm();
+    }
+
+    private void Edit(Car item)
+    {
+        model = new Car { CarId = item.CarId, Name = item.Name };
+        showForm = true;
+    }
+
+    private async Task Delete(int id)
+    {
+        await CarService.DeleteAsync(id);
+        await Load();
+        if (model.CarId == id)
+        {
+            ClearForm();
+        }
+    }
+
+    private void ClearForm()
+    {
+        model = new Car();
+        showForm = false;
+    }
+
+    private void ToggleForm() => showForm = !showForm;
+}

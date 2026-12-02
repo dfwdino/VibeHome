@@ -34,13 +34,13 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task AddAsync(CardioType type)
         {
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, type);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, type, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task UpdateAsync(CardioType type)
         {
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({type.Id})", type);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({type.Id})", type, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

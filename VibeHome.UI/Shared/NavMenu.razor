@@ -1,6 +1,8 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+@inject NavigationManager Navigation
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -13,6 +15,47 @@
 
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="flex-column">
+        @if (IsGasArea)
+        {
+        <AuthorizeView Context="gasMenuContext" Roles="gasaccess">
+            <div class="nav-item px-3 mb-2">
+                <h6 class="text-muted">Gas Tracker</h6>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="gas" Match="NavLinkMatch.All">
+                    <span class="oi oi-list" aria-hidden="true"></span> Fill-ups
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="gas/entry">
+                    <span class="oi oi-plus" aria-hidden="true"></span> Add Fill-up
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="gas/stations">
+                    <span class="oi oi-map-marker" aria-hidden="true"></span> Gas Stations
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="gas/cars">
+                    <span class="oi oi-key" aria-hidden="true"></span> Cars
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="gas/gas-types">
+                    <span class="oi oi-droplet" aria-hidden="true"></span> Gas Types
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
+        <div class="nav-item px-3 mt-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="oi oi-arrow-left" aria-hidden="true"></span> Main Menu
+            </NavLink>
+        </div>
+        }
+        else
+        {
         <!-- Public Navigation -->
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
@@ -39,6 +82,14 @@
         </div>
 
     
+
+    <AuthorizeView Context="gasContext" Roles="gasaccess">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="gas">
+                <span class="oi oi-droplet" aria-hidden="true"></span> Gas Tracker
+            </NavLink>
+        </div>
+    </AuthorizeView>
 
     <AuthorizeView Context="parentContext" Roles="recipes">
         <!-- Recipes management — requires the "recipes" role -->
@@ -155,7 +206,7 @@
 
                 <!-- Authenticated Actions -->
                 <div class="nav-item px-3 mt-3">
-                    <NavLink class="nav-link" href="logout">
+                    <NavLink class="nav-link" href="logout" target="_top">
                         <span class="oi oi-account-logout" aria-hidden="true"></span> Logout
                     </NavLink>
                 </div>
@@ -165,7 +216,7 @@
             <NotAuthorized>
                
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="login">
+                    <NavLink class="nav-link" href="login" target="_top">
                         <span class="oi oi-account-login" aria-hidden="true"></span> Login
                     </NavLink>
                 </div>
@@ -178,6 +229,7 @@
             </NavLink>
         </div> *@
 
+        }
     </nav>
 </div>
 
@@ -185,6 +237,23 @@
     private bool collapseNavMenu = true;
 
     private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    // Inside /gas the menu swaps to the Gas Tracker menu.
+    private bool IsGasArea
+    {
+        get
+        {
+            var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+            return path.Equals("gas", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("gas/", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 
     private void ToggleNavMenu()
     {

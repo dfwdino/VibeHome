@@ -34,7 +34,7 @@ namespace VibeHome.Infrastructure.HttpServices
             if (existing != null)
             {
                 existing.IsPaid = true;
-                var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({existing.WeeklyPaymentStatusId})", existing);
+                var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({existing.WeeklyPaymentStatusId})", existing, ApiJson.Options);
                 response.EnsureSuccessStatusCode();
             }
             else
@@ -47,7 +47,7 @@ namespace VibeHome.Infrastructure.HttpServices
                 };
                 Console.WriteLine($"WeekStartDate Kind: {newStatus.WeekStartDate.Kind}");
 
-                var response = await _httpClient.PostAsJsonAsync(_endpoint, newStatus);
+                var response = await _httpClient.PostAsJsonAsync(_endpoint, newStatus, ApiJson.Options);
                 response.EnsureSuccessStatusCode();
             }
         }
@@ -60,7 +60,7 @@ namespace VibeHome.Infrastructure.HttpServices
             {
                 existing.IsPaid = false;
                 existing.WeekStartDate = DateTime.SpecifyKind(weekStartDate, DateTimeKind.Local);
-                var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({existing.WeeklyPaymentStatusId})", existing);
+                var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({existing.WeeklyPaymentStatusId})", existing, ApiJson.Options);
                 response.EnsureSuccessStatusCode();
             }
         }
@@ -91,13 +91,13 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task AddAsync(WeeklyPaymentStatus entity)
         {
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, entity);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, entity, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task UpdateAsync(WeeklyPaymentStatus entity)
         {
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({entity.WeeklyPaymentStatusId})", entity);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({entity.WeeklyPaymentStatusId})", entity, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

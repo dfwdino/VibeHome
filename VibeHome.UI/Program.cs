@@ -1,7 +1,8 @@
 using VibeHome.Application.Interfaces;
 using VibeHome.Infrastructure.HttpServices;
-using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using VibeHome.Infrastructure.HttpServices.Recipes;
+using VibeHome.Infrastructure.HttpServices.GasTracker;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,7 +24,17 @@ builder.Services.AddSignalR(options =>
 });
 
 builder.Services.AddSingleton<VibeHome.UI.Shared.NotificationService>();
-builder.Services.AddScoped<AuthenticationStateProvider, VibeHome.UI.CustomAuthenticationStateProvider>();
+
+// Cookie sign-in: each browser holds its own login.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "VibeHome.Auth";
+        options.LoginPath = "/login";
+        options.ExpireTimeSpan = TimeSpan.FromDays(14);
+        options.SlidingExpiration = true;
+    });
+builder.Services.AddAuthorization();
 
 // Configure HttpClient for API calls for local or production for testing or not
 string apiBaseUrl = string.Empty;
@@ -76,6 +87,13 @@ builder.Services.AddHttpClient<IRecipeInstructionService, RecipeInstructionHttpS
 builder.Services.AddHttpClient<IRecipeFavoriteService, RecipeFavoriteHttpService>(configureApiClient);
 #endregion End Recipe
 
+#region Gas Tracker
+builder.Services.AddHttpClient<ICarService, CarHttpService>(configureApiClient);
+builder.Services.AddHttpClient<IGasTypeService, GasTypeHttpService>(configureApiClient);
+builder.Services.AddHttpClient<IGasStationService, GasStationHttpService>(configureApiClient);
+builder.Services.AddHttpClient<IGasEntryService, GasEntryHttpService>(configureApiClient);
+#endregion End Gas Tracker
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -92,6 +110,10 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapRazorPages();
 app.MapBlazorHub();
 app.MapFallbackToPage("/_Host");
 

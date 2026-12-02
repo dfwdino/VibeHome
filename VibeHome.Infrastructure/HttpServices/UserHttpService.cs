@@ -34,14 +34,14 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task<User?> GetByUsernameAsync(string username)
         {
-            var response = await _httpClient.GetFromJsonAsync<ODataResponse<User>>($"{_endpoint}?$filter=Username eq '{username.ToLower()}'");
+            var response = await _httpClient.GetFromJsonAsync<ODataResponse<User>>($"{_endpoint}?$filter=Username eq '{Uri.EscapeDataString(username.ToLower().Replace("'", "''"))}'");
             return response?.Value?.FirstOrDefault();
         }
 
         public async Task<User?> AuthenticateAsync(string username, string password)
         {
             var user = await GetByUsernameAsync(username);
-            if (user != null && user.PasswordHash == password)
+            if (user != null && !user.IsDeleted && user.PasswordHash == password)
             {
                 return user;
             }
@@ -50,13 +50,13 @@ namespace VibeHome.Infrastructure.HttpServices
 
         public async Task AddAsync(User user)
         {
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, user);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, user, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task UpdateAsync(User user)
         {
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({user.UserId})", user);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({user.UserId})", user, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

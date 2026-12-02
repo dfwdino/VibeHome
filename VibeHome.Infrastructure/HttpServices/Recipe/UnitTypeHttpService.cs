@@ -27,7 +27,7 @@ namespace VibeHome.Infrastructure.HttpServices.Recipes
         {
             unitType.CreatedAt = DateTime.Now;
             unitType.ModifiedAt = DateTime.Now;
-            var response = await _httpClient.PostAsJsonAsync(_endpoint, unitType);
+            var response = await _httpClient.PostAsJsonAsync(_endpoint, unitType, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 
@@ -35,7 +35,7 @@ namespace VibeHome.Infrastructure.HttpServices.Recipes
         {
             unitType.ModifiedAt = DateTime.Now;
             unitType.CreatedAt = DateTime.Now;
-            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({unitType.UnitTypeId})", unitType);
+            var response = await _httpClient.PutAsJsonAsync($"{_endpoint}({unitType.UnitTypeId})", unitType, ApiJson.Options);
             response.EnsureSuccessStatusCode();
         }
 

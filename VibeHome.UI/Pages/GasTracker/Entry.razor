@@ -1,0 +1,451 @@
+@page "/gas/entry"
+@page "/gas/entry/{Id:int}"
+@attribute [Authorize(Roles = "gasaccess")]
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using VibeHome.Domain.Entities.GasTracker
+@inject IGasEntryService GasEntryService
+@inject ICarService CarService
+@inject IGasStationService GasStationService
+@inject IGasTypeService GasTypeService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<h3>@(IsEdit ? "Edit Fill-up" : "Add Fill-up")</h3>
+
+@if (loading)
+{
+    <p>Loading...</p>
+}
+else if (notFound)
+{
+    <p>That fill-up could not be found.</p>
+    <a href="gas">Back to fill-ups</a>
+}
+else
+{
+    @if (!cars.Any(c => !c.IsDeleted) || !gasTypes.Any(t => !t.IsDeleted))
+    {
+        <div class="alert alert-warning">
+            Please add at least one <a href="gas/cars">car</a> and one <a href="gas/gas-types">gas type</a> first.
+        </div>
+    }
+
+    @if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <div style="max-width: 500px;">
+        <EditForm Model="form" OnValidSubmit="Save">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="mb-3">
+                <label class="form-label">Date and Time</label>
+                <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="form.EntryDate" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Car</label>
+                <InputSelect class="form-select" @bind-Value:get="form.CarId" @bind-Value:set="CarChanged">
+                    <option value="0">Select a car</option>
+                    @foreach (var car in cars.Where(c => !c.IsDeleted || c.CarId == form.CarId))
+                    {
+                        <option value="@car.CarId">@car.Name</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Gas Station</label>
+                <InputSelect class="form-select" @bind-Value="form.GasStationId">
+                    <option value="0">Select a station</option>
+                    @foreach (var station in stations.Where(s => !s.IsDeleted || s.GasStationId == form.GasStationId))
+                    {
+                        <option value="@station.GasStationId">@station.Name</option>
+                    }
+                </InputSelect>
+                <button type="button" class="btn btn-link p-0" @onclick="() => showNewStation = !showNewStation">
+                    + New station
+                </button>
+
+                @if (showNewStation)
+                {
+                    <div class="card card-body p-2">
+                        <input class="form-control mb-2" placeholder="Station name" maxlength="100" @bind="newStationName" />
+                        <input class="form-control mb-2" placeholder="Address (optional)" maxlength="200" @bind="newStationAddress" />
+                        <button type="button" class="btn btn-secondary" @onclick="AddStation"
+                                disabled="@(isSaving || string.IsNullOrWhiteSpace(newStationName))">
+                            Save station
+                        </button>
+                    </div>
+                }
+
+                @if (!IsEdit)
+                {
+                    <div class="form-text">
+                        @locationMessage
+                        @if (position is { Success: false })
+                        {
+                            <button type="button" class="btn btn-link btn-sm p-0 ms-1" @onclick="FindLocation">Try again</button>
+                        }
+                    </div>
+
+                    @if (CanRememberLocation)
+                    {
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="remember" @bind="rememberLocation" />
+                            <label class="form-check-label" for="remember">Save this spot as the station's location</label>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Gas Type</label>
+                <InputSelect class="form-select" @bind-Value="form.GasTypeId">
+                    <option value="0">Select a gas type</option>
+                    @foreach (var type in gasTypes.Where(t => !t.IsDeleted || t.GasTypeId == form.GasTypeId))
+                    {
+                        <option value="@type.GasTypeId">@type.Name</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Miles on the Car</label>
+                <InputNumber class="form-control" inputmode="decimal" step="0.1" @bind-Value="form.Odometer" />
+                @if (OdometerWarning != null)
+                {
+                    <div class="text-warning-emphasis">@OdometerWarning</div>
+                }
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Total Price</label>
+                <InputNumber class="form-control" inputmode="decimal" step="0.01" @bind-Value="form.TotalPrice" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Total Gallons</label>
+                <InputNumber class="form-control" inputmode="decimal" step="0.001" @bind-Value="form.Gallons" />
+                @if (form.TotalPrice > 0 && form.Gallons > 0)
+                {
+                    <div class="form-text">Price per gallon: @((form.TotalPrice.Value / form.Gallons.Value).ToString("C3"))</div>
+                }
+            </div>
+
+            <div class="form-check mb-2">
+                <InputCheckbox class="form-check-input" id="full" @bind-Value="form.IsFullTank" />
+                <label class="form-check-label" for="full">Filled the tank</label>
+            </div>
+            <div class="form-check mb-3">
+                <InputCheckbox class="form-check-input" id="missed" @bind-Value="form.MissedPreviousFillUp" />
+                <label class="form-check-label" for="missed">Missed logging a previous fill-up</label>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Notes</label>
+                <InputText class="form-control" maxlength="255" @bind-Value="form.Notes" />
+            </div>
+
+            <button type="submit" class="btn btn-success" disabled="@isSaving">@(IsEdit ? "Update Fill-up" : "Save Fill-up")</button>
+            <a class="btn btn-secondary ms-2" href="gas">Cancel</a>
+        </EditForm>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool IsEdit => Id != null;
+
+    private EntryForm form = new();
+    private GasEntry? existing;
+    private List<Car> cars = new();
+    private List<GasStation> stations = new();
+    private List<GasType> gasTypes = new();
+    private List<GasEntry> entries = new();
+
+    private bool loading = true;
+    private bool notFound;
+    private bool isSaving;
+    private bool browserStarted;
+    private string? errorMessage;
+
+    private GasPosition? position;
+    private string locationMessage = "Finding your location...";
+    private bool rememberLocation = true;
+
+    private bool showNewStation;
+    private string newStationName = string.Empty;
+    private string? newStationAddress;
+
+    private GasStation? SelectedStation => stations.FirstOrDefault(s => s.GasStationId == form.GasStationId);
+
+    private bool CanRememberLocation =>
+        position is { Success: true } && SelectedStation is { Latitude: null };
+
+    private string? OdometerWarning
+    {
+        get
+        {
+            if (form.CarId == 0 || form.Odometer is not > 0)
+            {
+                return null;
+            }
+
+            var others = entries.Where(e => e.CarId == form.CarId && e.GasEntryId != Id).ToList();
+            var before = others.Where(e => e.EntryDate <= form.EntryDate).Select(e => (decimal?)e.Odometer).Max();
+            var after = others.Where(e => e.EntryDate > form.EntryDate).Select(e => (decimal?)e.Odometer).Min();
+
+            if (form.Odometer < before)
+            {
+                return $"Please check: an earlier fill-up for this car already shows {before:#,0.#} miles.";
+            }
+            if (form.Odometer > after)
+            {
+                return $"Please check: a later fill-up for this car shows only {after:#,0.#} miles.";
+            }
+            return null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        cars = (await CarService.GetAllAsync()).ToList();
+        stations = (await GasStationService.GetAllAsync()).ToList();
+        gasTypes = (await GasTypeService.GetAllAsync()).ToList();
+        entries = (await GasEntryService.GetAllAsync()).Where(e => !e.IsDeleted).ToList();
+
+        if (IsEdit)
+        {
+            existing = entries.FirstOrDefault(e => e.GasEntryId == Id);
+            if (existing == null)
+            {
+                notFound = true;
+            }
+            else
+            {
+                form = EntryForm.From(existing);
+            }
+        }
+        else
+        {
+            var activeCars = cars.Where(c => !c.IsDeleted).ToList();
+            var lastCarId = entries.OrderByDescending(e => e.EntryDate)
+                .Select(e => e.CarId)
+                .FirstOrDefault(id => activeCars.Any(c => c.CarId == id));
+            CarChanged(lastCarId != 0 ? lastCarId : activeCars.Count == 1 ? activeCars[0].CarId : 0);
+        }
+
+        loading = false;
+    }
+
+    // Time and location come from the phone, so they wait until the page is live in the browser.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (browserStarted || loading || IsEdit)
+        {
+            return;
+        }
+        browserStarted = true;
+
+        try
+        {
+            var now = await JS.InvokeAsync<string>("gasTracker.getLocalNow");
+            form.EntryDate = DateTime.Parse(now, CultureInfo.InvariantCulture);
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSException or TaskCanceledException or JSDisconnectedException)
+        {
+            // Keep the server time that is already filled in.
+        }
+
+        await FindLocation();
+    }
+
+    private async Task FindLocation()
+    {
+        position = null;
+        locationMessage = "Finding your location...";
+        StateHasChanged();
+
+        position = await GasLocation.GetPositionAsync(JS);
+        if (!position.Success)
+        {
+            locationMessage = $"{position.Error} You can still save this fill-up.";
+        }
+        else
+        {
+            var nearest = GasLocation.FindNearest(stations.Where(s => !s.IsDeleted), position);
+            if (nearest != null && form.GasStationId == 0)
+            {
+                form.GasStationId = nearest.GasStationId;
+                locationMessage = $"Picked {nearest.Name} from your location.";
+            }
+            else
+            {
+                locationMessage = $"Location found (within about {position.Accuracy:0} meters).";
+            }
+        }
+        StateHasChanged();
+    }
+
+    private void CarChanged(int carId)
+    {
+        form.CarId = carId;
+        if (IsEdit)
+        {
+            return;
+        }
+
+        // Start with the gas type this car used last.
+        var lastTypeId = entries.Where(e => e.CarId == carId)
+            .OrderByDescending(e => e.EntryDate)
+            .Select(e => e.GasTypeId)
+            .FirstOrDefault();
+        if (gasTypes.Any(t => !t.IsDeleted && t.GasTypeId == lastTypeId))
+        {
+            form.GasTypeId = lastTypeId;
+        }
+    }
+
+    private async Task AddStation()
+    {
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            var station = new GasStation
+            {
+                Name = newStationName.Trim(),
+                Address = string.IsNullOrWhiteSpace(newStationAddress) ? null : newStationAddress.Trim()
+            };
+            await GasStationService.AddAsync(station);
+            stations = (await GasStationService.GetAllAsync()).ToList();
+            form.GasStationId = station.GasStationId;
+            showNewStation = false;
+            newStationName = string.Empty;
+            newStationAddress = null;
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "The station could not be saved. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task Save()
+    {
+        if (isSaving)
+        {
+            return;
+        }
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var entry = new GasEntry
+            {
+                GasEntryId = existing?.GasEntryId ?? 0,
+                CarId = form.CarId,
+                GasStationId = form.GasStationId,
+                GasTypeId = form.GasTypeId,
+                // The API needs a time zone on dates; this keeps the same clock time.
+                EntryDate = DateTime.SpecifyKind(form.EntryDate, DateTimeKind.Local),
+                Odometer = form.Odometer!.Value,
+                TotalPrice = form.TotalPrice!.Value,
+                Gallons = form.Gallons!.Value,
+                IsFullTank = form.IsFullTank,
+                MissedPreviousFillUp = form.MissedPreviousFillUp,
+                Notes = string.IsNullOrWhiteSpace(form.Notes) ? null : form.Notes.Trim(),
+                // Editing keeps where the fill-up was originally logged.
+                Latitude = IsEdit ? existing!.Latitude : position is { Success: true } ? position.LatitudeValue : null,
+                Longitude = IsEdit ? existing!.Longitude : position is { Success: true } ? position.LongitudeValue : null
+            };
+
+            if (IsEdit)
+            {
+                await GasEntryService.UpdateAsync(entry);
+            }
+            else
+            {
+                await GasEntryService.AddAsync(entry);
+
+                if (rememberLocation && CanRememberLocation)
+                {
+                    var station = SelectedStation!;
+                    station.Latitude = position!.LatitudeValue;
+                    station.Longitude = position.LongitudeValue;
+                    try
+                    {
+                        await GasStationService.UpdateAsync(station);
+                    }
+                    catch (HttpRequestException)
+                    {
+                        // The fill-up is saved; the station location can be set next time.
+                    }
+                }
+            }
+
+            NavigationManager.NavigateTo("gas");
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "The fill-up could not be saved. Please try again.";
+            isSaving = false;
+        }
+    }
+
+    public class EntryForm
+    {
+        public DateTime EntryDate { get; set; } = DateTime.Now;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Please select a car.")]
+        public int CarId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Please select a gas station.")]
+        public int GasStationId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Please select a gas type.")]
+        public int GasTypeId { get; set; }
+
+        [Required(ErrorMessage = "Please enter the miles on the car.")]
+        [Range(0.1, 9999999.9, ErrorMessage = "Miles must be more than zero.")]
+        public decimal? Odometer { get; set; }
+
+        [Required(ErrorMessage = "Please enter the total price.")]
+        [Range(0.01, 999999.99, ErrorMessage = "Total price must be more than zero.")]
+        public decimal? TotalPrice { get; set; }
+
+        [Required(ErrorMessage = "Please enter the total gallons.")]
+        [Range(0.001, 9999.999, ErrorMessage = "Gallons must be more than zero.")]
+        public decimal? Gallons { get; set; }
+
+        public bool IsFullTank { get; set; } = true;
+        public bool MissedPreviousFillUp { get; set; }
+
+        [MaxLength(255)]
+        public string? Notes { get; set; }
+
+        public static EntryForm From(GasEntry e) => new()
+        {
+            EntryDate = e.EntryDate,
+            CarId = e.CarId,
+            GasStationId = e.GasStationId,
+            GasTypeId = e.GasTypeId,
+            Odometer = e.Odometer,
+            TotalPrice = e.TotalPrice,
+            Gallons = e.Gallons,
+            IsFullTank = e.IsFullTank,
+            MissedPreviousFillUp = e.MissedPreviousFillUp,
+            Notes = e.Notes
+        };
+    }
+}
