@@ -130,14 +130,14 @@
                                         {
                                             <div class="px-3 py-2" style="cursor:pointer;"
                                                  @onclick="@(() => SelectIngredient(row, suggestion))">
-                                                @suggestion.IngredientName
+                                                @suggestion.IngredientName.ToTitleCase()
                                             </div>
                                         }
                                         @if (!row.Suggestions.Any(s => s.IngredientName.Equals(row.IngredientName, StringComparison.OrdinalIgnoreCase)))
                                         {
                                             <div class="px-3 py-2 text-success fst-italic" style="cursor:pointer;"
                                                  @onclick="@(() => AddNewIngredientToRow(row))">
-                                                + Add "@row.IngredientName"
+                                                + Add "@row.IngredientName.ToTitleCase()"
                                             </div>
                                         }
                                     </div>
@@ -320,7 +320,7 @@
                 ingredientRows = existingIngredients.Select(ri => new IngredientRow
                 {
                     IngredientId = ri.IngredientId,
-                    IngredientName = ri.IngredientName,
+                    IngredientName = ri.IngredientName.ToTitleCase(),
                     Quantity = ri.Quantity ?? "",
                     UnitTypeId = ri.UnitTypeId,
                     ExistingRecipeIngredientId = ri.RecipeIngredientId,
@@ -468,7 +468,7 @@
     private void SelectIngredient(IngredientRow row, Ingredient ingredient)
     {
         row.IngredientId = ingredient.IngredientId;
-        row.IngredientName = ingredient.IngredientName;
+        row.IngredientName = ingredient.IngredientName.ToTitleCase();
         row.ShowDropdown = false;
         row.Suggestions.Clear();
         StateHasChanged();

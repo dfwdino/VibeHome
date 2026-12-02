@@ -99,7 +99,7 @@ else
                                             {
                                                 <span> - @(ing.UnitType.Abbreviation ?? ing.UnitType.UnitName)</span>
                                             }
-                                            <span> -  @ing.IngredientName</span>
+                                            <span> -  @ing.IngredientName.ToTitleCase()</span>
                                         </span>
                                     </li>
                                 }

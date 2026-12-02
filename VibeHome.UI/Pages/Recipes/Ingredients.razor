@@ -65,7 +65,7 @@ else
                 @foreach (var item in filteredIngredients)
                 {
                     <tr>
-                        <td>@item.IngredientName</td>
+                        <td>@item.IngredientName.ToTitleCase()</td>
                         <td class="text-center">
                             <button class="btn btn-sm btn-info me-1" @onclick="@(() => EditIngredient(item))" disabled="@isSubmitting">Edit</button>
                             <button class="btn btn-sm btn-danger" @onclick="@(async () => await DeleteIngredient(item.IngredientId))" disabled="@isSubmitting">Delete</button>
